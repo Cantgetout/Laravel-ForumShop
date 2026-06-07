@@ -1,0 +1,1 @@
+<img src="{{ asset('storage/images/framerate-analog.svg') }}" alt="Logo" />

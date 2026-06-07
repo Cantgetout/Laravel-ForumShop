@@ -1,0 +1,801 @@
+=================================================30 DAYS TO LEARN ALRAVEL NOTES ===========================================================
+1. <x-layout></x-layout> -> (Sled "x-" trqbva da stoi imeto na komponenta) ni zarejda nqkoe view(paste-va), predstavqm si go kato require "" ot php
+    -mojesh mejdu dvata taga da napishesh neshto i da go zaredish v primerniq ni layout po slednite nachini: 
+        1.<?= $slot ?>; 2.{{$slot}};    //{{}} <===> <?php echo ?> <===> <?= ?>
+    -za da dobavish oshte promenlivi --> <x-slot:heading>Home page</x-slot:heading>. heading e imeto na promenlivata, a mejdu tqh e stoinostta i. Za da q izpolzvash -> {{$heading}}
+2. we can also add additional parameter in the <>'s, then use $attributes to acces them. {{$attributes}} contains all the HTML attributes passed to the component 
+    (class, id, data-*, etc.). You can use $attributes->merge([...]) to set default values and allow overriding.
+3. $attriubtes are for the html tags, for the rest we have props. Its an array, declared at the top of the file as @props(['active']). Then in the calling page we are passing it in
+    the same way we would pass $attributes -> in the <>'s, but laravel will recognise them as props because theyve been declared
+    -The @ symbol in Laravel is used in Blade templates (Laravel’s view engine) to write directives.
+4.request()->is('contacts')     //proverqva dali segashniq route e zadadeniq kato parametur i vrushta bool 
+5.:active="true"    // the : before a property(props) says to laravel that it should treat it not as a string but as an expression
+6. Eloquent -> ORM
+    -The class name is the single form name of the table name. Ex: table "posts" => class Post;  
+7. tinker -> It’s like a Laravel-specific playground for experimenting with your app code.
+8. $fillable[] -> It prevents mass assignment vulnerabilities. Without it, a malicious user could submit extra fields (like is_admin=1) via browser dev tools or tools like Postman,
+     even if your form doesn’t include them. This could grant themselves admin access if your model blindly accepts all input. Thats why we use this array like a whitelist:
+        -Always whitelist safe fields:
+        protected $fillable = ['name', 'email', 'password']; //Prevents users from injecting unauthorized data.
+    -$guarded = [];    //only the fields that cannot be massly assigned. Its either fillable or guarded
+9. Factories = fast fake data for tests and dev.
+    -super easy to use and useful
+    -with tinker '-f' you can generate factory along with the new model
+    -you have to manually enter which fields/columns the factory will fake 
+    -'employer_id' => Employer::factory(), //will generate dynamically a new employer from its factory and link to it
+10. public function employer(){ //this tell Laravel "Each Job belongs to one Employer.". So Laravel expects the $table to have a foreign key linking each job to an employers record.
+    Its used for relations in the db. They could be:
+        return $this->belongsTo(Employer::class);   ->  child, aka this Job has only one employer
+        return $this->hasMany(Job::class);  -> this class(employer) has many Jobs.
+        -These are methods in the models, not actual rows in the db.
+        -to use the employer of the jobs its not $job->employer() but $job->emloyer, the function is to attach or remove smt, the property is to fetch it (thats what i think)
+11. $table->foreignIdFor(App\Models\Job::class, 'job_listing_id')->constrained()->cascadeOnDelete();        
+        // create new column, will be a foreign key for the $table in the job class (???), name 'job_list...', on delete cascade
+12. Important::::!!!! Laravel models are not DTOs (like in ADO.NET). They are live objects tied to the database that give you querying, relationships, colimns and logic in one place.
+13.  $tag = App\Models\Tag::find(2); $tag->jobs()->attach(App\Models\Job::find(7)) => in tinker to attach a new job id to the current tag(with hardcoded id of 2) in job_tag 
+14. composer require barryvdh/laravel-debugbar --dev    //komanda za izteglqne na debugbar
+15. N+1 Problem in Laravel - Happens when you fetch N records with 1 query, then run N extra queries to get related data for each record. Example:
+    $jobs = Job::all(); // 1 query
+    foreach ($jobs as $job) {
+        $job->employer; // runs 1 query per post -> N queries
+    }
+                ==> Total queries = 1 + N (slow and inefficient\lazy loading) Fix: use eager loading with with()
+
+    $jobs = Job::with('employer')->get(); // 2 queries total
+                ==> This loads all posts and all related comments in just 2 queries, improving performance
+16. Pagination in Laravel splits large query results into pages. Use paginate() instead of get() to get a limited number of items per page. For example, 
+    Job::paginate(10) returns 10 jobs per page along with pagination info. In your Blade view, use {{ $jobs->links() }} to show navigation links. 
+        -simplePaginate() -> only prev/next buttons;
+        -paginate() -> also have buttons for each page
+        -cursorPaginate() -> same as the simple one, but the url is based on the cursor. better for VERY large queries
+17. php artisan vendor:publish -> moves the private vendor files to the folder in the project
+18. Seeders -> classes that can trigger one or more factories or database calls.
+    -if the current db records are with seeders -> always have to be used with migrate:fresh if we want to update the seeder and use it. 
+    -ako prosto iskame da izpulnim seeder-a, ebz znachenie dali shte ima problem ili ne -> php artisan db:seed/ php artisan db:seed --class=JobSeeder
+19. SECURITY: CSRF is when a malicious site tricks a logged-in user into submitting a form to another site (like the real one they’re logged into). Example: 
+    - A user is logged into a trusted site (example.com). A malicious site makes a fake form like "Change Password" and auto-submits it to example.com/account/change-password.
+    (the trusted website form) Since the user is logged in into the trusted webiste, their cookies go with the request,
+    and the password actually gets changed — even though the user never did that on the real site.
+    -a malicious user can create its own website, make a 'change password form' so the user can type its new password, then the mal user can send this form the url
+    the trusted website is using for posts request and still update the user's password because the user has logged into that website and still has cookies, which auto-log him in,
+    even if it was typed from a malicious website.
+    -FIX: we just add @csrf to the trusted website's form. Under the hood/in vanilla php its transferred to as a hidden <input> tag, which adds a token: value="Afhdsjk5734Hfsd73"
+    (its random value) which has to match with the user's session token. If not, it send a code 419 page expired error
+    -For now I've learned about four SECURITY concerns in websites -1.public folder->someone could acces config.php if the public folder is in the same scope. 2-sql injection 3-csrf 
+    4 - htmlspecialchars -> to not abuse when a user input is displayed to a screen, but the input is like <h2>Sashi</h2>
+20. In Laravel, request() is a global helper that gives you access to the current HTTP request.
+21. $jobs = Job::with('employer')->latest()->paginate(10);  //lastest()-> sorts by the latest creation date
+22. Client side validation - <input type="" ... required> -> from the browser
+        -should not be the only validation - the can be bypassed completely by sumbitting a post request from the command line
+23. Job::find($id) returns a Job model object, and its attributes match the columns in the job_listings table. Also if relationships are defined (like employer()) they can accessed too
+    Example: $job->employer->name;
+24. With Eloquent you can access like: job->title instead of job['title']; both are available
+25. Browsers natively only support POST and GET requests, but laravel has built in PATCH and DELETE.    
+26. @method('PATCH') - to secretely say to the laravel that we want the method to be patch, not post(cuz the browsers mostly support only get/post)
+27. <button form ="formid"> ... <form id="formid">  //how to set a reference from a button within one form to active the other form instead 
+28. MODEL BINDING:
+    -Laravel will automatically fetch a model instance from the database based on the route parameter, so you don’t have to manually call Model::find().
+    - Example:
+                Route::get('/jobs/{job}', function (Job $job) {
+                    return view('job.show', ['job' => $job]);
+                });
+        -Laravel sees {job} and type-hint(argument) 'Job $job', so it auto does: Job::findOrFail($id) under the hood
+        -The wild card's name and parameter one need to be identical. The type says what you want to fetch, and laravel guesses that the {job} is the id. Could be specified {job:id}
+29. Controller - now we are adding Job controller -> each functionality (edit, update, destroy, show, index etc..) has its own method, whose code is the same as the function(){}
+    part in the Route::get function 'till now. The model binding - we just make the desired method accept a Job $job, and in the route it stays like:
+    Route::get('/jobs', [JobController::class, 'index']);  //path to be activated, [controller::class, 'method']    -- if there isnt model binding
+    Route::get('/jobs/{job}', [JobController::class, 'show']);  --if there is model binding
+    Route::get('/search', SearchController::class);     -- if the controller has only one method, called __invoke()
+30. If we have a route that just loads a view (static view) - 
+        Route::get('/', function () {
+            return view('home');
+        });
+    Is the same as
+        Route::view('/', 'home');
+31. (Routes)Insead of typing JobController::class everywhere as the controller class of the route, we can do this: 
+    Route::controller(JobController::class)->group(function (){ 
+        //routes come here, but like this:
+        Route::get('/jobs', 'index');
+        Route::get('/jobs/create', 'create');
+    }
+    -EVEN FURTHER AUTOMATISATON:
+        -because of the naming convictions of (index, show, create, store, edit, update, destroy) we can just do this:
+            Route::resource('jobs', JobController::class, [
+                'except' => ['edit']
+            ]);
+        -1. name of the whole route path thingy, controller class, except/only arrays(optional argument)
+        -This will create a path for each of these functions
+        -To apply middleware that way to a specific route we can do:
+            Route::resource('jobs', JobController::class)->only(['index', 'show']);
+            Route::resource('jobs', JobController::class)->except(['index', 'show'])->middleware('auth');
+32. You can do Breeze starter kit and it will create you a login and register forms, along with the middleware for it and a lot more
+33. merge() in Laravel Blade doesn't just blindly add values — it merges intelligently, especially with HTML attributes.
+        Shorthand: {{ $attributes(['class' => "..."]) }} instead of {{ $attributes->merge(['class' => '...']) }} if its only merging a class
+        For non-class attributes (like type, id, disabled, etc.): If you pass them in $attributes, they override the default.
+        For the class attribute: merge(['class' => '...']) will combine both sets of classes:
+            <button {{ $attributes->merge(['class' => 'text-white']) }}>
+            <!-- Usage -->
+            <x-form-button class="text-black" />
+            Result: class="text-black text-white"
+34. In HTML, the for="" attribute on a <label> links that label to a specific <input> element by its id
+35. @guest
+        ...
+    @endguest   //if guest -> do the thing inside it. Also we have @auth @endauth, same logic but if authenticated
+36. 'password'   => ['required', Password::min(6), 'confirmed'] // 'confirmed' -> searchs for a field named the key('password' in this example) + _confirmation, then checks if the 
+    values are the same - if they are -> valid; else -> not valid
+37. Password:: is a helper class for validation of the password; has methods like min(), max(), letters() etc. Auth:: is a helper class for authentication; has login() which ig
+    starts the session aka logs the user in.
+38. When validation fails (->validate()), it automatically redirects back and flashes an errors variable to the session, which contains:
+        Each field name (e.g. first_name)
+        Its corresponding error message(s) (e.g. "The first name field is required.")
+39. Auth::attempt($attributes) -> Tries to log in a user with the given credentials (usually email and password).
+40. :value="old('email')"       //the value of the old input with id.name ="email"
+41. SECURITY: session hijacking -> a malicious user can access your session token and impersonate as you, which is very bad, thats why we always use session()->regenerate() to add a
+    new unique token on each login
+42. SECURITY: Rate Limiting: Used to limit how many times a route can be accessed in a given time (protects against spam, abuse, brute force, etc.)
+43. AUTHENTICATION: Auth::user() → returns the currently authenticated User object (the logged-in user). If no user is logged in, returns null
+44. AUTHENTICATION: Auth::guest() → returns true if no user is logged in
+45. $model->is() - Determine if two models have the same ID and belong to the same table. Also we have the isNot()
+46. abort(status code = 404) - call to give a error with abort code, like 404 not found 
+47. AUTHORIZATION $ AUTHENTICATION:Gates are simple ways to authorize actions based on logic you define. So Gates in Laravel work like real-life access control systems: someone checks 
+    if you're allowed to do something before you can proceed. Gates are used for authorization that our FIRST WAY for it. We use the gate because if we want to do the authorization 
+    in the controller, the page has already been loaded, which is dumb. Thats why middleware is used with gates, to block at route-level. They're stored in the AppServiceProvider
+        Gate::define() - Used to define a gate (a rule for permission check).
+        ex: 
+            Gate::define('edit-job', function (User $user, Job $job) {
+                return $user->id === $job->employer_id;
+            });
+        Here: Only the employer (owner) of the job can "edit" it. The first parameter is always the currently authenticated user, passed automatically by Laravel.
+        But about the $user - what if its a guest ? Then laravel wont even bother to do the logic in the function, it will just throw. If we dont want that behavior we can just
+        do it like: ?User $user. In our example we dont want that, so its without the '?'. That also removes the need for the if(Auth::guest()) redirect(...) logic in the controller
+
+        Gate::authorize() - Used to check if the current user is allowed to do something. If not allowed, it throws a 403 error.
+        ex:
+            Gate::authorize('edit-job', $job);   
+        This will stop the request if the user is not the owner of the job.
+        Gate::allows('edit-job', $job) -> returns true/false. doesn’t throw
+48. AUTHORIZATION: can/cannot's - specific for authorization, can be used like this:
+        if(Auth::user()->cannot("edit-job", $job)) {...}. We can and will also use gates for that, but its good to know //SECOND WAY FOR authorization
+    The other key thing is that they can be used in the views: 
+        @can('edit-job', $job)  //if the user can pass the gate 'edit-job' then display the html inside.    //THIRD WAY for authorization
+            ...(html code)
+        @endcan
+
+49. Authentication & middleware & authorization
+    Auth:: (Authentication)
+    Checkpoint at the entrance of the neighborhood.
+    => "Are you even allowed to enter this gated community?"
+    (Checks if the user is logged in.)
+
+    Middleware 
+    The front door of the house.
+    => "You’re in the neighborhood, but can you come inside this house?"
+    (Used to restrict access to routes based on roles or login status. Route level authorization)
+
+    Gates
+    Doors to rooms inside the house.
+    => "You're in the house, but are you allowed into this bedroom or office?"
+    (Checks if a user can do specific actions on specific resources.)
+50. middleware('auth') in Laravel makes sure that only logged-in users can access the route or controller it's applied to.
+51. Now, we are doing the authorization on routes level:        ->This allows us to remove the Gate::authorize("edit-job", $job); line from JobController
+        Route::get('/jobs/{job}/edit', [JobController::class, 'edit'])
+        ->middleware('auth')    //apply middleware 'auth' to it If middleware('auth') fails (user is not logged in): Laravel redirects the user to the login page.
+        ->can('edit-job', 'job');   //uses the Gate "edit-job" to check if the user has permission to edit that specific job('job' is model binded to the {job})
+                                    //If can('edit-job', 'job') fails (user is logged in, but not authorized): Laravel throws a 403 Forbidden response. FOURTH WAY of authorization
+52. AUTHORIZATION: Policies - Even though i typed so much about gates, we are going to use policies. They are much like the gates, but instead of being in the AppServiceProvider, we
+    are creating them through php artisan make:policy JobPolicy --model=Job, the name is whatever, the model should be in our examples Job. A example from real life would be that its 
+    a night club policy to now allow people under 18 to enter. Policies are better for larger sites. They are used when a model needs multiple permission checks. FIFTH WAY of authori.
+    Its a dedicated class for a model's permissions. Used when you have multiple actions to authorize on a model (like view, update, delete, create). The methods are like:
+        public function edit(User $user, Job $job): bool
+        {
+            return $job->employer->user->is($user);
+        }
+    Then in the routes file we change from the gate name to the policy class method name:
+        ->can('edit-job', 'job'); becomes: ->can('edit', 'job');
+53. MAILS -> we create them thorugh php artisan make:mail; in the class that gets added, in the Content() method we pass a view, which would be the email, in the envelope are the
+    settings. In the .env we have to which server to send the mails, from who, names, from which email address(the sender email in the envelope has a higher presence) and etc.
+54. Queues -> real life example: iamgine you are working at a cope & print store. If you get a job(termin) from customer to print 300 pages, if u go and print them and then return, 
+    the customer would have to wait a lot of time. Another thing would be to give the order to your worker(termin) Dave, who will print them, so that you can return to the customer.
+    Thats basically queues. In our ecxample, when a job is created instead of the user waiting the email to be sent and only then be able to continue the work in the website, we 
+    put the email sending in a queue (mail...->queue()), so that the user is able to continue browsing the website while the email is being sent. But for queues to work, we need
+    to start a worker (php artisan queue:work).      
+    You dispatch jobs to a queue using(example):
+        dispatch(function(){    //dispatch add to a queue
+            logger('hello from the queue!');    //logger -> send the string in the log file
+        });
+    -we also created a dedicated class for a job - in our example: TranslateJob. In its handle function we have what we want that job to do. To add the job to the queue we do:
+        TranslateJob::dispatch($job);   //$job is because the handle() function takes a job to display.
+55. npm = tool to install & run JavaScript tools in your project (used a lot in Laravel + Vite frontend setup).
+56. Vite - while Laravel handles backend logic (routes, controllers, models, etc.) Vite handles frontend stuff (scripts, styles, assets).
+    During development, it provides hot reloading, frontend files are compiled. How it works: 
+        - resources/js/app.js – Main JavaScript file
+        - resources/css/app.css – Main CSS file
+        - vite.config.js - Defines how Vite should handle building, compiling, and serving assets
+        - In Blade files, instead of:
+            <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+            <script src="{{ asset('js/app.js') }}"></script>
+        We use:
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        - Assets = any files your site uses, like images, CSS, JavaScript, fonts, etc. 
+        - npm run build - Preprocesses and bundles all assets for production.
+        - npm run dev - Serves assets on the fly during development (runtime processing with hot reload).
+        - @vite() → For JS/CSS entry files only
+        - Vite::asset() → For static assets like images, fonts, etc.
+57. In Vite, only files that are explicitly imported or used in your JS, CSS, or templates are processed and included in the final build.
+    Vite manifest: A JSON file (public/build/manifest.json) generated by npm run build.
+
+    What it does:
+        Maps your source files (e.g. app.js) to their hashed output files (e.g. app.abc123.js) Laravel uses it to load the correct 
+        built assets in production. @vite() and Vite::asset() use it to find the correct file paths.
+    
+    Example: import.meta.glob(['../images/**']) tells Vite to process the image files, so they will be included in the manifest.
+58. Preprocessing in Vite build mode:
+    npm run build (Production), Vite preprocesses:
+        - JS/CSS files listed in @vite() (like resources/js/app.js, resources/css/app.css)
+        - Any static assets (images, fonts) imported in those files
+        - Only these files are added to the Vite manifest
+        - Vite::asset("file") does NOT preprocess anything. It simply references a file’s hashed name that was already preprocessed by Vite during 
+          npm run build.
+
+    npm run dev (Development)
+        - Vite serves files on the fly. Even files not preprocessed will still load (e.g., directly linked images)
+        - Uses in-memory dev server, no manifest needed
+
+
+
+59. To add a new model with all its things - php artisan make:model ModelName --all
+    Then fill in the migration what the db table /also the whole model/ should look like. migrate. If starting the project repeat these two steps for each model
+    Then we make the relationships wiht BelongsTo, hasOne, hasMany etc..
+    Then we do the factories
+    Then we do the tests for it/ its relationships
+    Then we make the controller, views, and the other things that are needed 
+60. Then we are onto authorization and authentication
+    -create routes, then controllers for Session and RegistratedUser.
+    -create the form in /register
+    -validate in the controller method store
+
+61. phpunit.xml -> configurations for testing, test-specific environment settings
+62. if you have :tag="$tag" you can short it as :$tag
+63. 'employer_id' => Employer::factory(), -> This tells Laravel: "When creating a Job, also create a related Employer, and use its ID as employer_id."
+    IN MANY TO MANY RELATIONSHIPS:
+        $tags = Tag::factory(3)->create();
+        Job::factory(20)->hasAttached($tags)->create();
+            Creates 3 Tag models, 20 Job models. Each Job will be attached to all 3 tags via the pivot table (e.g., job_tag). Job and Tag must have a belongsToMany relationship.
+64. The attribute enctype="multipart/form-data" in an HTML <form> tells the browser how to encode the form data when sending it to the server. Without itfile inputs wont
+    work correctly — the file data wont be sent to the server.
+65. 'email' => ['required', 'email', 'unique:users.email'], //'unique:users.email' => the field must be unique in the users table, email column
+66. To store files you need to first set FILESYSTEM_DISK in .env to whatever suits you (the options are in filesystems.php)
+    In the database we store only the path to them, and the images are on the server's memory.
+67. $logoPath = $request->logo->store('logos'); //does the following:
+        Stores the uploaded file from the form field named logo in the storage/app/logos directory and returns the path (like logos/filename.jpg) and saves it into $logoPath
+68. Route::get('/tags/{tag:name}', TagController::class); // example of route model binding, but instead of fethcing by id, it will fetch by name
+69. 'schedule' => ['required', Rule::in(['Part Time', 'Full Time'])], -> validate that the variable hold one of the two given values, not something else 
+70. if ($attributes['tags'] ?? false)       //if (you have any tags), assume false  
+71. $jobs = Job::query()
+    ->with(['employer', 'tags'])
+    ->where('title', 'LIKE', '%' . request('q') . '%')
+    ->get();
+    Does the following:
+        1. Job::query()
+            Starts a query on the Job model.
+        2. ->with(['employer', 'tags'])
+            Eager loads the related employer and tags for each job to avoid N+1 queries.
+        3. ->where('title', 'LIKE', '%' . request('q') . '%')
+                Filters jobs whose title contains the search query string (request('q')).
+                % = wildcard in SQL.
+                LIKE '%search%' matches anywhere in the title.
+        4. ->get()
+            Executes the query and retrieves all matching jobs as a collection.
+72. The HTML attribute target="_blank" opens a link in a new browser tab or window.
+73. The asset() function in Laravel generates a fully qualified URL for a file in your public/ directory. Example:
+        asset($employer->logo)
+    If $employer->logo is something like:
+        'logos/company123.png'
+    Then asset($employer->logo) will return:
+    http://pixel-positions.test/logos/company123.png
+74. To display to the public files we have to link them to the public folder using: php artisan storage:link
+=================================================             END               ===========================================================
+
+=================================================           FORUM PROJECT NOTES            ================================================
+
+========================== ABOUT LIVEWIRE ===========================
+WHAT LIVEWIRE IS ABOUT: at its core, Livewire is all about components. The entire idea is to build your UI as a collection of self-contained, reactive PHP components
+    1.What is a Livewire Component?
+    A Livewire component is a self-contained PHP + Blade unit that handles:
+        Backend logic (like a controller)
+        Frontend rendering (like a Blade view)
+        Dynamic interactivity (like JavaScript)
+    All in one file-pair.
+
+    2.Structure of a Livewire Component
+    When you run:
+        php artisan make:livewire PostIndex
+    You get:
+        1. Component class (PHP)
+            // app/Livewire/PostIndex.php
+            namespace App\Livewire;
+            use Livewire\Component;
+            use App\Models\Post;
+
+            class PostIndex extends Component
+            {
+                public function render()
+                {
+                    $posts = Post::latest()->get();
+                    return view('livewire.post-index', ['posts' => $posts]);
+                }
+            }
+
+        This handles logic, data fetching, etc.
+        render() is like a controller's return statement — it passes data to the view.
+
+        2. Blade view (UI)
+            <!-- resources/views/livewire/post-index.blade.php -->
+
+            <div>
+                @foreach ($posts as $post)
+                    <div>{{ $post->title }}</div>
+                @endforeach
+            </div>
+        This handles the HTML/UI
+        You can use wire: directives for interactivity (like wire:click, wire:model, etc.)
+
+    3.Key Features of Livewire Components
+        Two-Way Binding
+            <input type="text" wire:model="search">
+        Automatically updates the component property in PHP and re-renders.
+
+        Actions
+            <button wire:click="loadMore">Load More</button>
+        Calls the loadMore() method in the component class without page reload.
+
+        Validation
+            You can define validation rules and use $this->validate() inside the component class.
+
+        File Uploads, Pagination, Real-Time Updates
+            All handled without writing JavaScript.
+
+    4.Why Use Components?
+        Livewire components:
+            Replace Blade views + controllers when you want interactivity
+            Keep your logic and presentation tightly scoped together
+            Let you build dynamic features without Vue or JavaScript
+            You can reuse them in different views just like Blade partials.
+            You can still use controllers and normal Blade views just like before. In those views, you simply embed Livewire components
+    5.Reusability
+        Once created, you can reuse a Livewire component like this:
+            <livewire:post-index />
+        Just like calling a Blade partial — but with backend logic included.
+
+Livewire + Controller Summary
+1. Livewire Component Basics
+    Livewire components include:
+        A PHP class (e.g., app/Livewire/PostIndex.php)
+        A Blade view (e.g., resources/views/livewire/post-index.blade.php)
+    Created with:
+        php artisan make:livewire PostIndex
+2. How to Use It in a View
+    Use the component in any Blade view:
+    <livewire:post-index />
+3. Using components with a Controller
+    You can keep using your controller like normal:
+    public function index()
+    {
+        return view('posts.index'); // view has <livewire:post-index />
+    }
+    Livewire handles all data fetching and logic inside the component, not the controller
+
+4. What You Get from Livewire even when using it with controller:
+    Fully reactive UI features:
+    Forms with wire:model
+    Instant search/filtering
+    Dynamic modals, toggles
+    Pagination with no page reloads
+    Real-time updates
+    No JavaScript required
+5. Where to Put Views
+    Livewire view: resources/views/livewire/post-index.blade.php
+    Page view: resources/views/posts/index.blade.php (can include the Livewire component)
+6. Kebab-case
+    Livewire component names in Blade & tests are kebab-case, e.g., post-index, user-profile.
+    Your class name stays PostIndex, but when referenced in Blade or tests, use "post-index".
+
+@livewire('navigation-menu') is equivalent to writing: <livewire:navigation-menu />
+    It outputs the HTML returned by that component's render() method and sets up Livewire's reactive bindings.
+@livewireStyles - Injects the necessary Livewire CSS styles into your HTML <head>.
+    These styles are mostly needed for Livewire's loading states, transitions, and other built-in UI behaviors. Must go inside the <head> tag.
+@livewireScripts - Injects Livewire’s JavaScript at the bottom of the page (</body>).
+    This script connects your Livewire components to the server using AJAX, enabling interactivity (like wire:click, wire:model, etc.)
+    Must go just before </body> in your layout for everything to work.
+
+======================== END ABOUT LIVEWIRE =========================
+
+1. DIFFERENCE BETWEEN FORTIFY AND JETSTREAM:
+Laravel Fortify:
+    Backend-only auth system
+    No UI – frontend-agnostic
+    Provides routes & controllers (/login, /register, etc.)
+    Uses action classes (e.g., LoginResponse, RegisterUser)
+    Highly customizable
+    Ideal if you want to build your own frontend
+
+Laravel Jetstream: Built on top of Fortify
+    Includes pre-built UI (Livewire or Inertia.js)
+Adds features like:
+    Profile management
+    Team management (optional)
+    API tokens (via Sanctum)
+    Email verification, 2FA
+    Speeds up development with a complete auth layer
+
+SUMMARY:
+Fortify = The backend engine of authentication
+Jetstream = Fortify + UI + extra features
+
+2. From the config files of jetstram you can add/comment out the functionalities. The same stands also for fortify.php.
+In the actions you can see what theyre doing in more detail.
+3. SECURITY: to help against spams you can enable email verification by just enabling it in the fortify feature. Id you have not
+verified, a middleware will send you and ask to confirm your email. 
+4. To send emails, we need to set up a mail server in the .env file
+5. Livewire components must have one single root HTML element wrapping everything, example: one <div> to wrap the whole page
+6. $table->foreignIdFor(User::class)->constrained()->restrictOnDelete();
+        Creates a user_id foreign key column in the table
+        Links it to the id column in the users table
+        Prevents deleting a user if they have related records (e.g. posts, comments) – it restricts deletion.
+7. Stupki pri dobavqne na nov model s tablica: //vajno - hubavo e purvo da suzdadem tezi modeli i posle form-ovete.
+    -suzadavane chrez php artisan make:model -mfc (kakvoto e nujno)
+    -pravene na migration
+    -pravene na model relationshipove
+    -factorita i seederi
+8.  $posts = Post::factory(200)->recycle($users)->create(); //recycle($collection) -> for the 'user_id' instead of creating new User 
+        we are using one of the $collection of users to attack the post to
+9. For safety measures, we need to have a different database for testing and we are going to do that trough the phpunit.xml
+        <!-- <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/> -->      //ako sa komentirani shte se iztriqt neshtata v bazata danni, zashtoto testovete izpolzvat sushtata db kato local env-a
+    -zatova gi otkomentirame ili (zashtoto ima vse pak makar i malka razlika mejdu mysql i sqlite) si suzdavame vtora db i zadavame slednite nastroiki v phpunit.xml:
+        <env name="DB_CONNECTION" value="mysql"/>   //tozi red ne enujen, tui kato by default e mysql
+        <env name="DB_DATABASE" value="forum_test"/>    //imeto na db-to
+10. The name() method in a Laravel route definition gives the route a name (a unique identifier), which you can use throughout your application instead of hardcoding URLs.
+11. Route::redirect('settings', 'settings/profile'); // means that if a user visits /settings, they will be automatically redirected to /settings/profile.
+12. in livewire, wire:key="{{ $post->id }}" is used when iterating through for loop to uniquely identify items so Livewire can optimize DOM diffing and re-renders
+13. When visiting the posts listing page, we are redirecting to the PostController->index.blade.php(the view)->post-index(the component view is called in the view), and
+    we are listing all the posts in the PostIndex component view.
+14. In the network, models are usually converted to json's. Thats because when you send data over a network JSON is a common format, also APIs usually work with JSON.
+15. SECURITY: API Resources in Laravel act as a transformation layer that sits between your Eloquent models and the JSON responses that are actually returned 
+    to your application's users. Its like you control the transformation between model and json. They give you full control over the JSON structure returned 
+    by your API without having to modify your models. That way we dont return raw model data, which might expose too much info.
+16. We use the api resources because:
+        You decide what fields to include or exclude, rename fields, or add computed/custom data.
+        You can exclude sensitive or internal fields like passwords, tokens, or internal IDs.
+        If your model changes, you only update the resource instead of every controller or endpoint.
+        You can easily include or customize related models (e.g., include user info when returning a post).
+    To make resource api: php artisan make:resource
+    To use the resources from the controller we do UserResource::make(User::find($id));
+    If we wont make the api public we can go into AppServiceProvider and type JsonResource::withoutWrapping();
+    IMPORTANT:::: Livewire works directly with your models — no API or Resource layer needed.
+17. The when() method checks a condition; if true, it includes the value, otherwise it excludes the field entirely.
+        'email' => $this->when($this->id === $request->user()?->id, $this->email),  
+            - $this->id — the ID of the model being transformed (e.g., the user being returned). 
+            - $request->user()?->id — the ID of the currently authenticated user making the API request. 
+            - The ?-> is PHP’s null-safe operator, so if no user is authenticated, it won’t cause an error.
+18. If you just return a data structure it will be displayed on the page as JSON
+19. Livewire renders Blade views on the server side, and expects Eloquent models or collections, not JSON-formatted data.
+    PostResource::collection(Post::paginate(10)) gives you a JsonResource, not an Eloquent\Collection, and Livewire (or Blade) 
+    can’t loop over it like it would with raw models — that’s why you'd need to do posts.data in Vue.
+20. Use controllers for:
+        Static views
+        Initial shell
+        User auth/session
+        Route setup
+    Use Livewire for:
+        Anything interactive
+        Dynamic filtering/search
+        Reactive pagination
+        Live updates without page reload
+    Do NOT do:
+        Don’t pass data from controller into Livewire expecting it to persist reactively.
+        Don’t fetch the same data in both the controller and the Livewire component for the same page.
+        Don’t mix controller logic with Livewire logic unless you have a strong reason.
+21. AJAX stands for Asynchronous JavaScript and XML — it's a way for web pages to send and receive data from a server without reloading the page.
+22. A bit for pagination: 
+    {{ $posts->links() }} automatically renders pagination links.
+    Livewire handles pagination via AJAX — clicking the links will not reload the page.
+    You must use WithPagination in the component trait for pagination to work.
+    Use updatingSearch() to reset the page when the search term changes, so you don’t land on an empty page.
+23. mount() = constructor (set up)
+    render() = template renderer (what to display)
+    To pass arguments to a component we can do it through the mount() method. TO give the args:
+        <livewire:show-post :posts="$posts" />
+24. 'user' => $this->whenLoaded('user', fn() => UserResource::make($this->user)),   
+        //if the user relationship on this post isnt loaded i wont load in this particular piece of information
+25. Lazy loading - access a relationship that we havent loaded ahead of time 
+    Model::preventLazyLoading(); - it'll throw an exception that we'll see in development mode when lazy loading happens
+26. $post->load('user'); // eager load the user relation
+27. The route() function generates a URL to a named route., aka a route with ->name("name123")
+28. If Vite isn’t running, then Tailwind CSS won’t be compiled or applied, so your styles (like hover:text-blue-500, divide-y, etc.) won’t work at all in the browser.
+29. Yes, it will crash if you pass a post_id (an integer) to a constructor or mount() method that expects a full Post model — because Livewire 
+    won't automatically resolve the model from the ID unless you explicitly tell it to.
+30. only public properties are persisted by Livewire across requests (like pagination clicks).
+    protected or private properties are not tracked, so their values are lost on updates. It doesnt matter what type of property it is
+    whether it is Eloquent model or simple type like int
+31. Carbon::parse($this->created_at)->diffForHumans(); -> related date from created_at to now
+32. If you pass the $post with eager-loaded user into mount(Post $post) — then inside the component’s view, $post->user will still be loaded.
+33. SECURITY: In single-page applications like those using Inertia.js, there is a potential "payload problem" where too much data is passed
+    to the frontend — even if it's not needed on the current page. This happens because Inertia shares global props (like the authenticated user, 
+    errors, notifications, etc.) with every page by default. On guest pages (e.g. login, register), this can result in unnecessary data being 
+    sent and possibly even exposing sensitive information to the frontend.
+    Livewire: Does not share global props by default. You only pass the data you choose through the render() method in your component. 
+    Thus, the payload is naturally smaller and safer.
+34. getCommentsProperty in Livewire: In Livewire, a method named getXProperty() creates a computed property called $this->x.
+        public function getCommentsProperty()
+    ...makes $this->comments automatically available in the component.
+    Livewire runs the method only when needed, caching the result during the request. This makes your component cleaner, faster, and more reusable.
+35. When using Livewire with dynamic data like comments, it's best to move database queries out of the render() method and into computed
+    properties (e.g., getCommentsProperty). This keeps the code cleaner, avoids repetition, and allows better reuse of logic inside the component
+36. The to_route() function in Laravel is a helper function that provides a shortcut for redirecting to a named route.
+37. $comment->post()->associate($request->post()); // associate the comment with the post
+38. <form wire:submit.prevent="methodName"> - Prevents default form submission and calls the methodName() function in your Livewire component
+39. session()->flash('message', 'Comment submitted!');
+        It stores a temporary success message in the session
+        You can then display it in the view (e.g., with @if (session('message')))
+40. In Livewire, the controller is often less used
+        Livewire components act like both the controller and the view.
+        Logic like validation, saving, updating happens directly inside the component.
+        You don’t need a separate controller for many interactive parts.
+41. IMPORTANT! The component knows what body is because you told it by creating a public property. Livewire then connects that property
+    to your HTML form through wire:model, so when the form is submitted, $this->body already contains the user’s input.
+    
+    In a Livewire component, $this->validate() validates the public properties of your component 
+    using the rules you define — just like $request->validate() does in controllers.
+42. How @errors work
+    When you call:
+        $this->validate(['body' => ['required', 'string', 'max:2500']]);
+    Laravel automatically puts validation errors into the session under a special bag called errors. Livewire then shares these errors with 
+    the view on the next render.
+    @error('body') is just a Blade shortcut for:
+        @if ($errors->has('body'))
+            {{ $errors->first('body') }}
+        @endif
+43. To apply middleware in component:     protected $middleware = ['auth', 'verified'];
+44. Livewire pochti ne izpolzva routes. Nqma post requestove. Pone zasega si mislq, che glavno se izpolzvat methodite na component-a
+45. wire:loading.attr="disabled" disables the element automatically while a Livewire request is processing to prevent multiple clicks.
+46. $this->authorize($ability, $model)
+        -checks whether the currently logged-in user is authorized to perform a given action (ability) on a model.
+            $ability → a string like 'view', 'update', 'delete', etc.
+            $model → the model instance the action is being performed on.
+        -If the user is not authorized, it automatically throws a 403 Forbidden error.
+47. In Livewire, $listeners allow components to listen for browser or Livewire events and react by calling specific component methods.
+        In Livewire component:
+            class CommentCreate extends Component
+            {
+                protected $listeners = [
+                    'prefill-comment' => 'fillFormForEditing',
+                ];
+
+                public function fillFormForEditing($body, $commentId)
+                {
+                    $this->body = $body;
+                    $this->editingCommentId = $commentId;
+                }
+            
+            }
+        This means that when the prefill-comment event is dispatched from anywhere (another Livewire component or JavaScript),
+        livewire will call the fillFormForEditing() method in this component.
+        We can also expect a event for a given method by placing this above the method 
+            #[On('editComment')]
+        
+        How to Dispatch an Event: From another Livewire component (e.g., CommentEdit):
+            $this->dispatch('prefill-comment', body: $this->comment->body, commentId: $this->comment->id)
+        could also add:
+            ->to(className::class); 
+48. @click.prevent="if (confirm('Are you sure you want to delete this comment?')) { $wire.deleteComment() }" 
+        -> gives a pop up for the user to confirm the button click
+49. in Blade components, anything that isn’t defined in @props (like $title, $content, $footer here) will still work 
+    if you pass them as slots when using the component. Example:
+        <x-slot name="title">Delete Comment</x-slot>
+
+============================================= layouts/app.blade.php — Plain Summary, DOM, VOLT, SEO's, crawlers, robots.txt ===============================================
+layouts/app.blade.php in Jetstream/Livewire is the main page layout Blade component that wraps your entire app page.
+
+    Usually includes:
+        HTML boilerplate (<!DOCTYPE html>, <html>, <body>)
+        Common elements like navigation menus (@livewire('navigation-menu'))
+        Livewire styles and scripts (@livewireStyles, @livewireScripts)
+        A $slot for injecting page-specific content
+
+    Important specifics:
+        Your Livewire components must be rendered inside a page wrapped by this layout to get full Livewire/Jetstream styling and scripts.
+        The confirmation modal component (<livewire:confirmation-modal />) is usually placed in this layout, so it’s present on every page.
+
+    Best practices:
+        Wrap your top-level page views (like post-show or dashboard) with <x-layouts.app>
+        Keep modals and shared Livewire components in the layout so they exist globally and listen for events
+
+What is the DOM?
+    The DOM is the structured representation of your web page’s HTML in the browser.
+    It’s like a tree of elements and nodes created by the browser from your HTML code.
+    Each HTML tag (like <div>, <button>, <span>) becomes a DOM element in this tree.
+    The browser uses the DOM to display the page visually and respond to interactions.
+
+What's the difference between livewire Volt component and just livewire component:
+    Normal Livewire component: 
+    Two files (class in app/Livewire, Blade view in resources/views/livewire), logic in PHP class, template in separate Blade file.
+    Volt component: 
+        Single file (in resources/views/livewire), combines class logic + Blade template in one .blade.php
+        file using Volt syntax. It’s more compact and “inline,” meant for simpler components.
+    Functionally they work the same — Volt is just a shorthand, single-file way to make Livewire components.
+
+About SEO's, crawlers, robots.txt
+    What’s SEO?
+        SEO = Search Engine Optimization
+        It’s all the things you do so your website shows up higher in search results (like Google).
+        Example: If you have a blog about cats, you want people searching “funny cat pics” to find your site first.
+
+    What’s a crawler?
+        A crawler (also called a "bot" or "spider") is a program used by search engines.
+        Its job is to visit your website, read it, and save the info so it can be shown in search results.
+        Example: Googlebot is Google’s crawler.
+
+    Where does robots.txt come in?
+        robots.txt is like a "polite sign" for crawlers:
+        Allowed: "Hey bot, you can explore my blog posts."
+        Not allowed: "Please don’t read my admin page."
+
+        It doesn’t force them (good bots follow the rules, bad bots might ignore it). That means that robots.txt is not a security feature, 
+        it’s just a "please don’t" note for well-behaved search engines. If you list /admin in it, you’re actually advertising that 
+        "Hey, here’s an admin page!" — and malicious users (or bad bots) can absolutely still visit it.
+        If you truly don’t want people accessing /admin, you need real protection
+
+
+============================================= END OF layouts/DOM/VOLT, SEO's, crawlers, robots.txt ==========================================================================
+
+50. public function __construct()
+    {
+        $this->authorizeResource(Post::class);
+    }
+        ->It automatically applies the PostPolicy authorization methods (view, create, update, delete, etc.) to the corresponding resource 
+          controller actions (show, store, edit, destroy, etc.) without needing to call $this->authorize() in each method.
+51. Inertia sharedData → Livewire equivalent is View::share() (for static/global data) or a base Livewire component (for dynamic per-request data).
+52.  public function title(): Attribute
+    {
+        return Attribute::set(fn ($value) => Str::title($value));
+    }
+    This method defines a setter for the title attribute on a Laravel model.
+        When you assign a value to $model->title, it automatically transforms that value.
+        Specifically, it uses Str::title($value) to convert the string to "Title Case" (each word capitalized).
+        So if you do $model->title = "hello world", it stores "Hello World" instead.
+    In short: it ensures titles are always stored in title case when set.
+53. A slug is a URL-friendly string derived from a title or name, usually lowercase with words separated by hyphens, used in URLs
+    for better readability and SEO. For example, "My First Blog Post" becomes "my-first-blog-post".
+    SEO stands for Search Engine Optimization. It's the practice of improving your website or content so that it ranks higher 
+    in search engine results like Google, making it easier for people to find you online.
+        if (! Str::endsWith($post->showRoute(), $request->path())) {
+            return redirect($post->showRoute($request->query()), status: 301);
+        }
+54.     //ako route-a/slug-a se promeni, tozi method pak se vika, zatova pravim proverka: ako ne e sushtiq route/path, redirect-vame kum nanovo 
+        //generiraniq slug na post id-to. Zatova ako se promeni zaglavieto, post id-to shte si e sushtoto, aka pak shte se generira slug ot noviq title
+55. use AuthorizesRequests -> a Laravel trait that gives your class access to the authorize() and authorizeForUser() methods.
+    In practice, it allows you to call $this->authorize('create', Post::class), which checks the policy for the given method on the model (Post)
+56. Topic::upsert($data, ['slug']); -> Insert or update multiple records into the topics table in one query. $data is the array of records to 
+    insert/update. ['slug'] is the unique key used to decide if a record already exists — if it does, it will be updated instead of inserted.
+    This means that you can run this seeder as many times as you want and no new data will be added if you havent changed it since the last run.
+57. For Livewire components that receive a model from a controller or Blade, avoid using ?Model in the mount.
+58. In Blade/Livewire, you only need :key when you’re inside a @foreach that renders a Livewire sub-component 
+    (e.g. @livewire('comment-item', ['comment' => $comment], key($comment->id))).
+59. 'topic_id' => ['required', 'exists:topics,id'], -> ensure that tuipic_id exists in the topic table, id column
+60. In Tailwind, we can actually prefix any class with '!' and it will make it important, overriding any else
+61. There is a bug with pagination if you delete the lsat comment on a page it doesnt redirect to the previous page, but idk how to fix in livewire
+62. CANONICAL: A canonical URL tells Google (and other search engines) which version of a page is the "main" one. 
+    This is useful when you have duplicate or similar content under different URLs. ( ex:
+        https://example.com/products; https://example.com/products?page=1; https://example.com/products?sort=asc)
+    All of these show the same (or similar) content. You don’t want Google to treat them as separate pages.
+    Canonicalization improves SEO by avoiding duplicate content penalties 
+    We place the canonical url in the layout file:  <link rel="canonical" href="{{ url()->current() }}" />
+63.push('abc') i stack('abc'): 
+    @stack('something') -> a placeholder you put in the layout file, a stack
+    @push('something') -> used inside component or child view, adds content to that stack.
+
+    So we define @stack('head') in your layout’s <head>.
+    In a Livewire view, we use @push('head') to add canonical tags, meta tags, scripts, etc.
+    When the page renders, Laravel collects all @push('head') content and places it where @stack('head') is.
+64. $table->morphs('likeable') - a shortcut that creates two columns in your table for a polymorphic relationship:
+        likeable_id → an integer/bigint column that stores the ID of the related model
+        likeable_type → a string column that stores the class name (or morph alias) of the related model
+    So in your likes table, morphs('likeable') means:
+        "This like can belong to any model (e.g., Post, Comment, Photo, etc.), and I’ll store both the model’s ID and its type here."
+    That’s why later you see:
+        $table->unique(['user_id', 'likeable_type', 'likeable_id']); //This ensures a user can only like a specific model once.
+65. morphTo() tells Laravel: "This model belongs to some other model, but the exact type will depend on the likeable_type and likeable_id columns."
+    So, when you call:
+        $like->likeable;
+    Laravel looks at:
+        likeable_id -> the ID of the related model
+        likeable_type -> the class name of the related model
+    Then it automatically returns the actual model instance (e.g., Post, Comment, Photo, etc.).
+66. morphMany(Like::class, 'likeable') tells Laravel:
+        "Look in the likes table, find rows where likeable_type = this model’s class and likeable_id = this model’s id, and return them."
+67. Relation::enforceMorphMap([
+    'post' => Post::class,
+    'comment' => Comment::class,
+]);
+is telling Laravel:
+    "When storing/reading polymorphic relation (morphs), don't use the full class name (App\Models\Post), but use short aliases (post, comment)."
+Normally, when you save a Like on a Post its going to be like: likeable_type = "App\Models\Post", but with alias: likeable_type = "post"
+This way its cleaner and safer: 
+    Cleaner database -> short, consistent strings instead of long namespaces.
+    Safer -> if you refactor or rename your model namespace, your database won’t break.
+68. Database seeder likes, what it does:
+->has(
+    Like::factory()->forEachSequence(
+        ...$posts->random(100)->map(fn (Post $post) => ['likeable_id' => $post]),
+    )
+)
+    ->has(...) → This means: “When creating this parent model, also create related models.”
+    In your case: create Likes related to something.
+
+    Like::factory() → You’re using the Like factory to generate likes.
+    
+    forEachSequence(...) → This allows you to feed a list of attributes to the factory so each Like gets different data.
+    Example: first Like uses the first set of attributes, second Like uses the second set, etc.
+    
+    $posts->random(100) → Take 100 random posts from your posts collection.
+
+    map(fn (Post $post) => ['likeable_id' => $post]) → For each random post, return an array with a likeable_id key pointing to that Post.
+    (Because your Like factory already knows how to handle likeable_id + likeable_type together, this sets up the relationship properly.)
+    
+    ... (splat operator) → Expands that collection into individual arguments for forEachSequence.
+69. withCount('relation') -> "When you query this model, also run a COUNT() query on a related relationship and return the result as extra column,
+    which you can then access it as <relation>_count on the model."71.
+70. protected $withCount = ['likes']; -> "Every time this model is queried, automatically apply withCount('likes') in the background."
+71. If we load the like models on a comment/post when we are displaying the count, we will slow the page loading a bit if the post has for example 
+    500,000 likes. Thats why we will keep the likes in the db if we need information on who's liked the post, but we are going to also add a column
+    to the posts/comments tables for like_count. Then we can remove the eager loading withCount
+72. To check if a given input is a certain class: (!$variable instanceof Class)
+73. When should you use wire:key: ()
+        -1. When looping HTML elements inside the same Livewire component
+        -2. When rendering nested Livewire components
+            -ex:@foreach ($comments as $comment)
+                    @livewire('comment-item', ['comment' => $comment], key('comment-item-'.$comment->id))
+                @endforeach
+            -This tells Livewire “this comment-item component instance belongs to $comment->id”. Without it, Livewire just sees N components.
+        Rule of Thumb
+            Looped HTML elements → wire:key
+            Looped Livewire components → key()
+            Single items (no loop) → no key needed
+74. {{ $comments->links(data: ['scrollTo' => false]) }}
+        -> links(data: ['scrollTo' => false]): disables the scroll to the top of the page
+75.<input wire:model.live="search"... /> -> on each opdate of the input the search variable is geting updated.
+76. $this->resetPage(); -> tells Livewire’s WithPagination trait to set the current page back to page 1
+77. public function updatingSearch(){...} - a Livewire lifecycle hook.
+        Livewire looks for methods named updating<PropertyName> or updated<PropertyName> whenever a property changes.
+        In your case, the property is $search.
+        So updatingSearch() will run just before $search is updated (on every keystroke because you’re using wire:model.live="search").
+78. protected $queryString = ['search', 'topic']; -> Its syncing these component properties with the browser’s query string.
+    If your component has $search = 'Laravel', the browser URL becomes:
+        /posts?search=Laravel
+    If you also set $topic = 'php', the URL becomes:
+        /posts?search=Laravel&topic=php
+    On page load / refresh, Livewire reads those query parameters and restores them into the component’s properties.
+    If someone opens /posts?search=Laravel&topic=php, then $this->search will be "Laravel" and $topic will be "php" inside the component automatically.
+79. Now, for smarter search(ex: if the type "singing", a result " singin' " to pop up) we will be using meilisearch. I installed it thru the guide,
+    (i first installed laravel search)
+    to run it: ./meilisearch --master-key="test"
+    then in the browser if we go to: http://127.0.0.1:7700, and as key we enter the "test", we go to the search site.  
+    Then to add a model to the search option we need to 1. add "Searchable"; 2. import it: php artisan scout:import "App\Models\Post" 
+        Now in the serach's web page we have a seacrh bar for the model we imported.
+80. See PostIndex to see the explanation of Post::search (method, allowed by the Searchable trait)
+        -When adding the search service to my website i need to allow the method's attributes to be filterable. That is done in scout.php,
+        then to sync: php artisan scout:sync-index-settings
+        -We are adding a queue, so that scout will send the search to the third party(meilisearch) asynchronously 
+        so the site won't be slowing to users who are creating a post
+            -Doing that by setting 'true' in the queue row in scout.php, then in .env: 'QUEUE_CONNECTION=database', 
+            then php artisan make:queue-table, php artisan migrate (for me it was already done)
+                -start the queue with 'php artisan queue:work'
+
+
+
+Neshta, koito sa mi trudni i ne gi razbiram
+    -vite, testing zaradi vuejs, banners zashtoto ne izpolzvam routes,
+
+Otnosno saita:
+slut generation; ako pratish link i se smeni title-a na predmeta linka mai nqma da e validen?

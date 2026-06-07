@@ -1,0 +1,19 @@
+{
+  "paths": [ "." ],
+  "ignores": [ "bin", "obj", ".git", ".env" ],
+  "skip_cache": false,
+  "small_threshold": 1048576,
+  "mmap_threshold": 16777216,
+  "timezone": null,
+  "output": "report.md",
+  "watch": false,
+  "log": false,
+  "json_output": true,
+  "html_output": true,
+  "output_dir": "zigzag-reports",
+  "llm_report": true,
+  "llm_max_lines": null,
+  "llm_description": null,
+  "llm_chunk_size": null,
+  "upload": false
+}
